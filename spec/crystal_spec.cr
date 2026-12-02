@@ -72,6 +72,33 @@ describe Cradare2::CrystalHelper do
       info3.method_name.should eq("main:Int32")
       info3.is_instance_method.should be_false
 
+      # Crystal 1.23+ (#17953) `~` inherited owner separator + legacy `@` + PDB `.7E.`
+      info_tilde_inst = client.crystal.parse_symbol("sym.*Player~Godot::Node3D#_ready:Nil")
+      info_tilde_inst.class_name.should eq("Player")
+      info_tilde_inst.method_name.should eq("_ready:Nil")
+      info_tilde_inst.is_instance_method.should be_true
+
+      info_legacy_inst = client.crystal.parse_symbol("sym.*Player@Godot::Node3D#_ready:Nil")
+      info_legacy_inst.class_name.should eq("Player")
+      info_legacy_inst.method_name.should eq("_ready:Nil")
+      info_legacy_inst.is_instance_method.should be_true
+
+      info_tilde_cls = client.crystal.parse_symbol("sym.*MyGame::Player~Godot::Node3D::create:Player")
+      info_tilde_cls.class_name.should eq("MyGame::Player")
+      info_tilde_cls.method_name.should eq("create:Player")
+      info_tilde_cls.is_instance_method.should be_false
+
+      info_pdb_tilde = client.crystal.parse_symbol("_2A.Player.7E.Godot.3A..3A.Node3D.23._ready.3A.Nil")
+      info_pdb_tilde.class_name.should eq("Player")
+      info_pdb_tilde.method_name.should eq("_ready:Nil")
+      info_pdb_tilde.is_instance_method.should be_true
+
+      # Proc closure literals (`~proc...~file:line` and legacy `~proc...@file:line`) should not be misparsed as class methods
+      info_proc_tilde = client.crystal.parse_symbol("sym.~procProc(Godot::LogRecord, Bool)~src/logger.cr:56")
+      info_proc_tilde.class_name.should be_nil
+      info_proc_tilde.method_name.should be_nil
+      Cradare2::Util::Demangler.is_crystal_symbol?("sym.~procProc(Godot::LogRecord, Bool)~src/logger.cr:56").should be_true
+
       info4 = client.crystal.parse_symbol("sym.main")
       info4.class_name.should be_nil
       info4.method_name.should be_nil

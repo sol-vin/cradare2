@@ -131,8 +131,8 @@ module Cradare2
       def self.clean_crystal_symbol(symbol : String) : String
         s = strip_r2_prefixes(symbol)
 
-        # Decode PDB escapes if present
-        if s.includes?("_2A.") || s.includes?(".3A.") || s.includes?(".23.") || s.includes?(".28.") || s.includes?(".3C.")
+        # Decode PDB escapes if present (.7E. = '~' for Crystal 1.23+ #17953 inherited owner separator, .40. = '@')
+        if s.includes?("_2A.") || s.includes?(".3A.") || s.includes?(".23.") || s.includes?(".28.") || s.includes?(".3C.") || s.includes?(".7E.") || s.includes?(".7e.") || s.includes?(".40.")
           s = decode_pdb_escapes(s)
         end
 
@@ -141,36 +141,49 @@ module Cradare2
         s
       end
 
+      # Strips Crystal inherited method owner suffix (`SubType~SuperType` in Crystal 1.23+ #17953,
+      # or legacy `SubType@SuperType` in older Crystal versions) to isolate `SubType`.
+      private def self.strip_inherited_owner(class_name : String) : String
+        tilde_idx = class_name.index('~')
+        at_idx = class_name.index('@')
+        sep_idx = if tilde_idx && at_idx
+                    Math.min(tilde_idx, at_idx)
+                  else
+                    tilde_idx || at_idx
+                  end
+        sep_idx ? class_name[0...sep_idx] : class_name
+      end
+
       # Parses a cleaned or mangled Crystal symbol into {class_name, method_name, is_instance_method}
       # Returns nil if the symbol cannot be decomposed into a Crystal class and method.
       def self.parse_crystal_method(symbol : String) : Tuple(String, String, Bool)?
         cleaned = clean_crystal_symbol(symbol)
 
+        # Proc literals (`~procProc(...)~file.cr:line` / legacy `~procProc(...)@file.cr:line`) and
+        # anonymous fun literals (`~fun_literal`) are closures, not class/instance methods.
+        return nil if cleaned.starts_with?("fun_literal") || (cleaned.starts_with?("proc") && cleaned.includes?("Proc("))
+
         # Check for instance method separator '#'
         if hash_idx = cleaned.index('#')
-          class_name = cleaned[0...hash_idx]
+          class_name = strip_inherited_owner(cleaned[0...hash_idx])
           method_name = cleaned[(hash_idx + 1)..]
-          # Clean inherited marker like Foo@Bar -> Foo
-          if at_idx = class_name.index('@')
-            class_name = class_name[0...at_idx]
-          end
           return {class_name, method_name, true} unless class_name.empty? || method_name.empty?
         end
 
         # Check for class/module method separator '::'
         # For class methods, find the '::' right before the method name
-        # In Crystal, class names start with an uppercase letter, while methods start with lowercase/symbol/_
+        # In Crystal, class names start with an uppercase letter, while methods start with lowercase/symbol/_/~
         parts = cleaned.split("::")
         if parts.size >= 2
-          method_idx = parts.index { |p| p[0]?.try(&.ascii_lowercase?) || p.starts_with?('_') || p.starts_with?('[') }
+          method_idx = parts.index { |p| p[0]?.try(&.ascii_lowercase?) || p.starts_with?('_') || p.starts_with?('[') || p.starts_with?('~') }
           if method_idx && method_idx > 0
-            class_name = parts[0...method_idx].join("::")
+            class_name = strip_inherited_owner(parts[0...method_idx].join("::"))
             method_name = parts[method_idx..].join("::")
             return {class_name, method_name, false} unless class_name.empty? || method_name.empty?
           else
             last_colon = cleaned.rindex("::")
             if last_colon
-              class_name = cleaned[0...last_colon]
+              class_name = strip_inherited_owner(cleaned[0...last_colon])
               method_name = cleaned[(last_colon + 2)..]
               return {class_name, method_name, false} unless class_name.empty? || method_name.empty?
             end
