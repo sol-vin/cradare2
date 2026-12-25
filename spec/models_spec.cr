@@ -106,6 +106,17 @@ describe Cradare2::Model do
       regs.rdx.should eq(4231168)
       regs["eflags"].should eq(514)
     end
+
+    it "parses unsigned 64-bit registers >= 2^63, negative ints, and >64-bit SIMD strings without overflow" do
+      json = %({"rip": 140717087838117, "rax": 18446744073709551615, "rbx": -1, "rcx": "0xfffffffffffffffe", "ymm0": "0x0000000000000000ffffffffffffffff", "ymm1": "0x1122334455667788ffffffffffffffff"})
+      regs = Cradare2::Model::Registers.from_json(json)
+      regs.rip.should eq(140717087838117_u64)
+      regs.rax.should eq(UInt64::MAX)
+      regs.rbx.should eq(UInt64::MAX)
+      regs.rcx.should eq(0xfffffffffffffffe_u64)
+      regs["ymm0"].should eq(UInt64::MAX)
+      regs["ymm1"].should eq(0_u64)
+    end
   end
 
   describe Cradare2::Model::StackFrame do

@@ -18,13 +18,16 @@ module Cradare2
           # Some radare2 versions output hex strings or ints
           case pull.kind
           when .int?
-            @values[key] = pull.read_int.to_u64
+            raw = pull.raw_value
+            val = raw.to_u64? || raw.to_i64?.try(&.to_u64!) || 0_u64
+            pull.read_next
+            @values[key] = val
           when .string?
             str = pull.read_string
             if str.starts_with?("0x") || str.starts_with?("0X")
-              @values[key] = str[2..].to_u64(16)
+              @values[key] = str[2..].to_u64?(16) || 0_u64
             else
-              @values[key] = str.to_u64? || 0_u64
+              @values[key] = str.to_u64? || str.to_i64?.try(&.to_u64!) || 0_u64
             end
           else
             pull.skip

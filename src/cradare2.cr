@@ -35,9 +35,19 @@ module Cradare2
   # Opens a radare2 session using an `Options` struct.
   def self.open(options : Options) : Client
     transport = if pid = options.attach_pid
+                  clean_flags = [] of String
+                  idx = 0
+                  while idx < options.flags.size
+                    if options.flags[idx] == "-p" && (idx + 1) < options.flags.size && options.flags[idx + 1] == pid.to_s
+                      idx += 2
+                    else
+                      clean_flags << options.flags[idx]
+                      idx += 1
+                    end
+                  end
                   Transport::ProcessTransport.new(
-                    target: "",
-                    flags: (options.flags.includes?("-p") ? options.flags : (["-p", pid.to_s] + options.flags)),
+                    target: pid.to_s,
+                    flags: clean_flags,
                     debug: true,
                     write: true,
                     r2_path: options.r2_path,
@@ -76,8 +86,8 @@ module Cradare2
     timeout : Time::Span? = nil,
   ) : Client
     options = Options.new(
-      target: "",
-      flags: ["-p", pid.to_s] + flags,
+      target: pid.to_s,
+      flags: flags,
       debug: true,
       write: true,
       r2_path: r2_path,
