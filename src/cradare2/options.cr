@@ -16,6 +16,7 @@ module Cradare2
     property bits : Int32?
     property cpu : String?
     property eval_commands : Array(String)
+    property load_rc : Bool
 
     def initialize(
       @target : String? = nil,
@@ -33,6 +34,7 @@ module Cradare2
       @bits : Int32? = nil,
       @cpu : String? = nil,
       @eval_commands : Array(String) = [] of String,
+      @load_rc : Bool = false,
     )
     end
 
@@ -136,6 +138,11 @@ module Cradare2
       self
     end
 
+    def load_rc_file(enabled : Bool = true) : self
+      @load_rc = enabled
+      self
+    end
+
     def gdb_target(host : String = "127.0.0.1", port : Int32 = 1234) : self
       @target = "gdb://#{host}:#{port}"
       debug_mode(true)
@@ -158,7 +165,8 @@ module Cradare2
         arch: @arch,
         bits: @bits,
         cpu: @cpu,
-        eval_commands: @eval_commands.dup
+        eval_commands: @eval_commands.dup,
+        load_rc: @load_rc
       )
     end
   end

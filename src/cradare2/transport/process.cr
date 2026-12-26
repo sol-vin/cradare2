@@ -84,10 +84,12 @@ module Cradare2
         write : Bool = false,
         r2_path : String? = nil,
         @timeout : Time::Span? = nil,
+        load_rc : Bool = false,
       )
         bin = Util::Locator.find_r2(r2_path)
 
         args = [] of String
+        args << "-N" unless load_rc || flags.includes?("-N")
         args.concat(flags)
         args << "-d" if debug
         args << "-w" if write

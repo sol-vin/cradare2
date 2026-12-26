@@ -51,7 +51,8 @@ module Cradare2
                     debug: true,
                     write: true,
                     r2_path: options.r2_path,
-                    timeout: options.timeout
+                    timeout: options.timeout,
+                    load_rc: options.load_rc
                   )
                 else
                   build_transport(
@@ -60,7 +61,8 @@ module Cradare2
                     options.debug,
                     options.write,
                     options.r2_path,
-                    options.timeout
+                    options.timeout,
+                    options.load_rc
                   )
                 end
     client = Client.new(transport)
@@ -231,6 +233,7 @@ module Cradare2
     write : Bool,
     r2_path : String?,
     timeout : Time::Span?,
+    load_rc : Bool = false,
   ) : Transport::Base
     if target.nil? || target.empty? || target == "#!pipe"
       Transport::InSessionTransport.new(timeout: timeout)
@@ -245,7 +248,8 @@ module Cradare2
         debug: debug,
         write: write,
         r2_path: r2_path,
-        timeout: timeout
+        timeout: timeout,
+        load_rc: load_rc
       )
     end
   end

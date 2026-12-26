@@ -80,6 +80,28 @@ describe Cradare2::Transport do
       end
     end
 
+    it "isolates programmatic sessions from user ~/.radare2rc by passing -N by default" do
+      r2_bin = Process.find_executable("r2") || Process.find_executable("radare2")
+      exe_path = Process.executable_path
+      if r2_bin && exe_path && File.exists?(exe_path)
+        Cradare2.open(exe_path, flags: ["-n"]) do |client|
+          # Even if ~/.radare2rc sets 32-bit MIPS/ARM overrides, -N keeps native arch/bits clean
+          bits = client.cmd("e asm.bits").strip.to_i?
+          bits.should eq(sizeof(Pointer(Void)) * 8)
+          {% if flag?(:x86_64) %}
+            client.cmd("e asm.arch").strip.should eq("x86")
+          {% elsif flag?(:aarch64) %}
+            client.cmd("e asm.arch").strip.should eq("arm")
+          {% end %}
+        end
+      end
+
+      opts = Cradare2::Options.new
+      opts.load_rc.should be_false
+      opts.load_rc_file(true).load_rc.should be_true
+      opts.clone.load_rc.should be_true
+    end
+
     it "raises BinaryNotFoundError for non-existent executable" do
       expect_raises(Cradare2::BinaryNotFoundError) do
         Cradare2::Transport::ProcessTransport.new("malloc://64", r2_path: "non_existent_binary_xyz_123")
